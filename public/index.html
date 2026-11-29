@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Widget Monero Miner (RandomX Local)</title>
+    <style>
+        :root {
+            --w-bg: #ffffff;
+            --w-bg-elev: #f1f1f1;
+            --w-rule: #a8a8a8;
+            --w-ink: #1a1a1a;
+            --w-ink-dim: #4a4a4a;
+            --w-ink-faint: #888888;
+            --w-accent: #ff6b35;
+            --w-stone-border: #6e6e6e;
+            --w-log-bg: #f4f4f4;
+            --w-log-ink: #1a1a1a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0; }
+        body {
+            font-family: 'IBM Plex Mono', 'SF Mono', Menlo, 'Cascadia Mono', 'Roboto Mono', monospace;
+            background-color: #0f172a;
+            color: var(--w-ink);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .miner-demo { width: 100%; max-width: 540px; }
+        .widget { width: 100%; background-color: var(--w-bg); border: 1px solid #000; font-variant-numeric: tabular-nums; }
+        .widget.is-minimised .widget-body { display: none; }
+        .widget-header { display: flex; justify-content: space-between; align-items: baseline; padding: .7rem 1.1rem .6rem; border-bottom: 1px solid var(--w-rule); }
+        .widget-title { font-size: .7rem; letter-spacing: .12em; color: var(--w-ink); text-transform: uppercase; }
+        .widget-body { padding: 1.05rem 1.1rem 1.15rem; }
+        .widget-mini { display: none; }
+        .widget.is-minimised .widget-mini { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1.6rem; padding: .6rem 1.1rem .7rem; }
+        .mini-label { display: block; font-size: .58rem; color: var(--w-ink-dim); text-transform: uppercase; letter-spacing: .15em; margin-bottom: .2rem; }
+        .mini-value { display: block; font-size: .82rem; color: var(--w-ink); }
+        .widget-collapse { background: 0 0; border: 0; color: var(--w-ink-dim); font-family: inherit; font-size: .72rem; cursor: pointer; }
+        .section-rule { height: 0; border: 0; border-top: 1px solid var(--w-rule); margin: .95rem 0; }
+        .stat-row { display: grid; grid-template-columns: 8rem 1fr; align-items: baseline; column-gap: .6rem; padding: .22rem 0; }
+        .stat-row .bar-label { font-size: .62rem; color: var(--w-ink-dim); text-transform: uppercase; letter-spacing: .15em; }
+        .stat-row .bar-line { font-size: .92rem; color: var(--w-ink); }
+        .stat-row .bar-meta { display: none; }
+        .bar-row { margin-bottom: .75rem; }
+        .bar-label { font-size: .62rem; color: var(--w-ink-dim); text-transform: uppercase; letter-spacing: .15em; margin-bottom: .22rem; }
+        .bar-line { font-size: .88rem; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bar-meta { font-size: .58rem; color: var(--w-ink-dim); letter-spacing: .1em; margin-top: .2rem; min-height: 1em; }
+        .rebuild-row { margin: 0; }
+        .rebuild-row > .bar-label, .rebuild-row > .bar-meta { display: none; }
+        .rebuild-row .bar-line { display: flex; gap: 1.6rem; align-items: baseline; flex-wrap: wrap; }
+        .rebuild-row button { background: 0 0; color: var(--w-ink); border: 0; padding: 0; font-family: inherit; font-size: .82rem; letter-spacing: .24em; text-transform: uppercase; cursor: pointer; }
+        .rebuild-row button::before { content: "["; color: var(--w-ink-faint); margin-right: .55em; }
+        .rebuild-row button::after { content: "]"; color: var(--w-ink-faint); margin-left: .55em; }
+        .rebuild-row button:hover, .rebuild-row button.active { color: var(--w-accent); }
+        .threads-control { display: inline-flex; align-items: baseline; gap: .55rem; margin-left: auto; }
+        .threads-label { font-size: .58rem; color: var(--w-ink-dim); text-transform: uppercase; letter-spacing: .22em; }
+        .rebuild-row input { width: 2.6rem; text-align: center; background: 0 0; color: var(--w-accent); border: 0; border-bottom: 1px solid var(--w-ink-faint); font-family: inherit; font-size: .82rem; }
+        .setup-header-row { display: flex; align-items: center; gap: .5rem; font-size: .62rem; color: var(--w-ink-dim); text-transform: uppercase; letter-spacing: .15em; }
+        .setup-header-row::before { content: "▸"; color: var(--w-ink-faint); }
+        .wallet-section.expanded .setup-header-row::before { content: "▾"; color: var(--w-accent); }
+        button.setup-toggle { background: 0 0; border: 0; color: var(--w-ink-dim); font: inherit; cursor: pointer; }
+        .wallet-section { position: relative; }
+        .wallet-body { display: none; }
+        .wallet-section.expanded .wallet-body { display: block; position: absolute; top: 100%; left: 0; right: 0; margin-top: .6rem; background: var(--w-bg-elev); border: 1px solid var(--w-ink-faint); padding: .95rem 1rem; z-index: 10; }
+        .input-row .bar-line { display: flex; gap: .55rem; align-items: center; }
+        .input-row input, .input-row button { background: var(--w-bg); color: var(--w-ink); border: 1px solid var(--w-ink-faint); padding: .4rem .65rem; font-family: inherit; font-size: .78rem; }
+        .input-row input[type=text] { flex: 1 1 auto; width: 100%; }
+        .input-row .pool-port { width: 5.5rem; text-align: center; }
+        .input-row button { cursor: pointer; text-transform: uppercase; font-size: .68rem; }
+        #log { background-color: var(--w-log-bg); border-top: 1px solid var(--w-stone-border); padding: .75rem .9rem; height: 180px; overflow-y: auto; font-size: .7rem; color: var(--w-log-ink); line-height: 1.42; }
+        #log div { margin-bottom: 2px; word-break: break-all; }
+        .log-banner { font-family: inherit; white-space: pre; margin: 0 0 .6rem; font-size: .7rem; color: var(--w-ink-dim); }
+    </style>
+</head>
+<body>
+
+<section class="miner-demo" id="miner-demo">
+    <div class="widget-slot" id="widgetSlot">
+        <div class="widget" id="widget">
+            <div class="widget-header" id="widgetHeader">
+                <span class="widget-title">RANDOMX BONANZA · V0.2.1 (LOCAL)</span>
+                <button class="widget-collapse" id="widgetCollapse" type="button">[ − ]</button>
+            </div>
+            <div class="widget-mini" id="widgetMini">
+                <div class="mini-cell"><span class="mini-label">Hashrate</span><span class="mini-value" id="miniHashrate">- H/s</span></div>
+                <div class="mini-cell"><span class="mini-label">Shares</span><span class="mini-value" id="miniShares">0 / 0</span></div>
+                <div class="mini-cell"><span class="mini-label">Status</span><span class="mini-value" id="miniStatus">disconnected</span></div>
+            </div>
+            <div class="widget-body" id="widgetBody">
+                <div class="bars">
+                    <div class="bar-row stat-row" id="shares-row">
+                        <div class="bar-label">Shares</div>
+                        <div class="bar-line"><span id="accepted">0</span> / <span id="rejected">0</span></div>
+                        <div class="bar-meta">accepted / rejected</div>
+                    </div>
+                    <div class="bar-row stat-row" id="mode-row">
+                        <div class="bar-label">Mode</div>
+                        <div class="bar-line" id="mode">standby</div>
+                    </div>
+                    <div class="bar-row stat-row" id="status-row">
+                        <div class="bar-label">Status</div>
+                        <div class="bar-line" id="status">disconnected</div>
+                    </div>
+                    <div class="section-rule"></div>
+                    <div class="bar-row" id="hashrate-row">
+                        <div class="bar-label">Hashrate</div>
+                        <div class="bar-line" id="hashrateBar">&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649; - H/s</div>
+                        <div class="bar-meta" id="hashrateMeta">no samples yet</div>
+                    </div>
+                    <div class="bar-row" id="datasetBarRow">
+                        <div class="bar-label">Dataset build</div>
+                        <div class="bar-line" id="datasetBar">&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649; - %</div>
+                        <div class="bar-meta" id="datasetBarMeta">not started</div>
+                    </div>
+                    <div class="bar-row" id="shareBarRow">
+                        <div class="bar-label">Next share ETA</div>
+                        <div class="bar-line" id="shareBar">&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649;&#9649; - s</div>
+                        <div class="bar-meta" id="shareBarMeta">not mining</div>
+                    </div>
+                    <div class="section-rule"></div>
+                    <div class="wallet-section" id="walletSection">
+                        <div class="setup-header-row">
+                            <span>Wallet setup</span>
+                            <button type="button" class="setup-toggle" id="setupToggle">[+]</button>
+                        </div>
+                        <div class="wallet-body" id="walletBody">
+                            <div class="bar-row input-row">
+                                <div class="bar-label">Wallet</div>
+                                <div class="bar-line">
+                                    <input type="text" id="walletInput" value="4A8xTBWQKjdbzBHko5Tam8Yx4v3DenbkKg4ioQUAHYVUQzgH2Ji76rZHqp5hs47jVf56ijE6X3mYo2RtGNn84jvXCdz4Gwb" spellcheck="false" autocomplete="off">
+                                    <button id="setAddressBtn" type="button">Set</button>
+                                </div>
+                            </div>
+                            <div id="setupBody">
+                                <div class="bar-row input-row">
+                                    <div class="bar-label">Worker</div>
+                                    <div class="bar-line">
+                                        <input type="text" id="workerInput" value="embed" spellcheck="false" autocomplete="off">
+                                    </div>
+                                </div>
+                                <div class="bar-row input-row">
+                                    <div class="bar-label">Preset</div>
+                                    <div class="bar-line">
+                                        <button id="presetSupportxmr" type="button">supportxmr</button>
+                                        <button id="presetMoneroocean" type="button">moneroocean</button>
+                                    </div>
+                                </div>
+                                <div class="bar-row input-row pool-row">
+                                    <div class="bar-label">Pool</div>
+                                    <div class="bar-line">
+                                        <input type="text" id="poolHostInput" value="gulf.moneroocean.stream" spellcheck="false" autocomplete="off">
+                                        <input type="number" id="poolPortInput" class="pool-port" value="10128" min="1" max="65535">
+                                        <button id="donateBtn" type="button">Donate</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="section-rule"></div>
+                <div class="bar-row rebuild-row">
+                    <div class="bar-label">Thread count</div>
+                    <div class="bar-line">
+                        <button id="toggle">Start</button>
+                        <button id="rebuildBtn">Rebuild</button>
+                        <span class="threads-control">
+                            <span class="threads-label">Threads</span>
+                            <input type="number" id="rebuildThreads" min="1" max="32" value="2">
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div id="log"><pre class="log-banner" id="logBanner">⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘ randomx_bonanza v0.2.1 (local) ⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘</pre></div>
+        </div>
+    </div>
+</section>
+
+<script>
+    window.MINER_BUILD = "b574d4e18d35cb2fe81003bce5c14c76f7a7020d";
+    window.MINER_DEFAULTS = {
+        wallet: "4A8xTBWQKjdbzBHko5Tam8Yx4v3DenbkKg4ioQUAHYVUQzgH2Ji76rZHqp5hs47jVf56ijE6X3mYo2RtGNn84jvXCdz4Gwb",
+        poolHost: "gulf.moneroocean.stream",
+        poolPort: 10128,
+        proxyWss: "wss://randomx-proxy.onrender.com"
+    };
+
+    // --- Surcharge propre du Worker évitant l'erreur `window is not defined` dans le Blob ---
+    const _originalWorker = window.Worker;
+    window.Worker = function(scriptURL, options) {
+        if (scriptURL && scriptURL.includes('worker.js')) {
+            const basePath = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
+            const buildVersion = window.MINER_BUILD || "";
+            const bootstrapCode = `
+                self.__randomxAssets = {
+                    baseURL: "${basePath}",
+                    glueURL: "${basePath}randomx.js?v=${buildVersion}",
+                    build: "mt"
+                };
+                importScripts("${basePath}worker.js?v=${buildVersion}");
+            `;
+            const blob = new Blob([bootstrapCode], { type: 'application/javascript' });
+            return new _originalWorker(URL.createObjectURL(blob), options);
+        }
+        return new _originalWorker(scriptURL, options);
+    };
+</script>
+
+<script src="miner.js"></script>
+
+<script>
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            const startBtn = document.getElementById('toggle');
+            if (startBtn && startBtn.textContent.trim().toLowerCase() === 'start') {
+                startBtn.click();
+            }
+        }, 1000);
+    });
+</script>
+
+</body>
+</html>

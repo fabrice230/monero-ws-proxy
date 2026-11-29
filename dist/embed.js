@@ -107,7 +107,7 @@
       mode, maxThreads, replicas, initThreads, memory, memoryCap, optimizeArm: input.optimizeArm === true,
       tuning: tuning(input.tuning), routeQuery: input.routeQuery !== false,
       nonceMode: input.nonceMode || 'auto', keepalive: input.keepalive || 'auto',
-      headless: input.headless === true, quickstart: input.quickstart === true,
+      headless: input.headless === true, quickstart: false,
       autostart: input.autostart !== false,
       container: input.container, nonce: input.nonce || (script && script.nonce) || '' });
   }
@@ -935,13 +935,7 @@
       return widget;
     }
     function armQuickstart() {
-      const handler = (event) => {
-        if (!event.isTrusted || (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(event.key))) return;
-        removeQuickstart(); start();
-      };
-      document.addEventListener('click', handler);
-      document.addEventListener('keydown', handler);
-      removeQuickstart = () => { document.removeEventListener('click', handler); document.removeEventListener('keydown', handler); };
+      // Désactivé : le démarrage est automatique sans attendre un clic ou une touche.
     }
     const onVisibility = () => {
       if (!document.hidden && !destroyed && !state.running && config.autostart && state.phase === 'idle') {
@@ -984,8 +978,6 @@
         message: unsupported, hints: flatHints(preflight) });
     } else if (config.autostart) {
       void begin();
-    } else if (config.quickstart) {
-      armQuickstart();
     }
     return api;
   }
@@ -1003,7 +995,7 @@
         nonceMode: data.nonceMode, keepalive: data.keepalive,
         mode: data.mode, maxThreads: data.maxThreads, replicas: data.replicas, initThreads: data.initThreads,
         memory: data.memory, memoryCap: data.memoryCap, optimizeArm: data.optimizeArm === undefined ? undefined : data.optimizeArm === 'true',
-        headless: data.headless === 'true', quickstart: data.quickstart === 'true',
+        headless: data.headless === 'true', quickstart: false,
         autostart: data.autostart === undefined ? undefined : data.autostart !== 'false',
         container: data.container, assetBase: data.assetBase, nonce: script.nonce });
       global.dispatchEvent(new CustomEvent('randomx:ready', { detail: { instance } }));

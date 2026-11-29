@@ -557,7 +557,6 @@
       if (!threads()) throw new Error('Increase workload enough to allow at least one mining thread');
       const report = diagnose(config.mode);
       if (!report.supported) throw Object.assign(new Error(unsupported), { code: 'DEPLOYMENT_UNSUPPORTED', hints: flatHints(report) });
-      if (document.hidden) throw new Error('Keep the page visible to start mining');
     }
     function isCurrent(s) { return !destroyed && state.running && session === s && s.epoch === epoch; }
     function send(s, message) {
@@ -984,8 +983,7 @@
       fail({ code: 'DEPLOYMENT_UNSUPPORTED', stage: 'preflight',
         message: unsupported, hints: flatHints(preflight) });
     } else if (config.autostart) {
-      if (document.hidden) armQuickstart();
-      else void begin();
+      void begin();
     } else if (config.quickstart) {
       armQuickstart();
     }
